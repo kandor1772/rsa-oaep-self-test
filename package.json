@@ -1,0 +1,10 @@
+{
+  "name": "rsa-oaep-cluster-cli",
+  "private": true,
+  "version": "1.0.0",
+  "description": "RSA OAEP encryption and decryption CLI for software and clusters",
+  "type": "module",
+  "scripts": {
+    "test": "node --test"
+  }
+}
