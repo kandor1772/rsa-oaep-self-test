@@ -12,6 +12,26 @@ The [cluster example](../README.md#cluster-use) depends on a working SSH connect
 
 ## Results
 
-Initial attempts timed out before SSH authentication. A later attempt reached the server but the first RSA login-key probe reported no mutual signature algorithm. On the successful retry, the server advertised `ssh-ed25519,rsa-sha2-512,rsa-sha2-256`. The client verified the saved RSA host key and authenticated with the spare RSA login key, signing with `rsa-sha2-512`. A remote hostname command returned successfully.
+| Check | Observation |
+| --- | --- |
+| SSH availability | Early connections timed out. A later connection completed the handshake. The cause of the timeouts was undetermined. |
+| RSA signature negotiation | In an early attempt, the server advertised only `ssh-ed25519` for user authentication. The RSA client reported no mutual signature algorithm. A later session advertised `ssh-ed25519,rsa-sha2-512,rsa-sha2-256`. |
+| Authorized RSA spare | The client verified the saved RSA host key. Its debug log recorded the client signing with `rsa-sha2-512`. The server accepted the login and returned a hostname. |
+| Unlisted key | The same account rejected a fresh, unlisted Ed25519 key with `Permission denied (publickey)`. This control covered one Ed25519 key. |
+| RSA-OAEP round trip | In Ubuntu, the [OpenSSL self-test](../rsa-oaep.sh) generated a disposable 2048-bit RSA key, encrypted a fixed message with OAEP using SHA-256 for both OAEP and MGF1, and decrypted it with the matching private key. The recovered bytes matched the input. |
 
-The observed SSH login used RSA public-key authentication with an RSA-SHA2 signature. It did not break RSA or demonstrate a vulnerability. The RSA-OAEP utility was not invoked by this SSH check.
+The SSH result demonstrates access with an authorized credential. The OAEP result demonstrates correct decryption with the matching private key for one test message. Neither experiment demonstrated an authentication bypass or private-key recovery.
+
+## Reproduce the checks
+
+On a client with Python 3 and OpenSSH, supply a real DNS name and an RSA identity already authorized by the server. The [Python SSH check](../scripts/check_ssh_spare.py) uses IPv4 on port 22 and requires a previously verified RSA host key in the client's standard trust records. It runs in batch mode with the agent disabled, so the identity must be usable without a prompt. It ignores SSH config aliases. It prints a success message only when the remote command exits successfully and returns a nonempty hostname.
+
+```sh
+python3 scripts/check_ssh_spare.py account@host.example /path/to/authorized-rsa-key
+```
+
+To repeat the independent encryption check on Linux or macOS with Bash and OpenSSL 3, run this command from the repository root.
+
+```sh
+bash rsa-oaep.sh
+```
